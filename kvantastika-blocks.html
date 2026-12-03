@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KvantBlocks · Квантастика</title>
+<style>
+:root{--bg:#0b0b1e;--card:#151530;--acc:#7b5cff;--acc2:#4dc9ff;--txt:#eef0ff;--mut:#9aa0c8}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',Arial,sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #242858;background:#10102a;flex-wrap:wrap}
+.logo{font-weight:800;font-size:17px;letter-spacing:2px}
+.logo small{color:var(--mut);font-weight:400;letter-spacing:0;font-size:11px;margin-left:8px}
+button{cursor:pointer;font-family:inherit;border:0;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700}
+.run{background:linear-gradient(135deg,#7b5cff,#4dc9ff);color:#fff}
+.stop{background:rgba(255,107,138,.15);color:#ff8ba5;border:1px solid #8f3f4f}
+.mut{background:#1b1b40;color:var(--txt);border:1px solid #2c2c60}
+main{display:flex;flex:1;min-height:0}
+aside{width:230px;flex:0 0 auto;overflow-y:auto;padding:12px;border-right:1px solid #242858}
+.pcat{font-size:11px;letter-spacing:1.5px;color:var(--mut);margin:12px 0 6px;text-transform:uppercase}
+.pitem{border-radius:10px;padding:9px 10px;margin-bottom:6px;font-size:13.5px;font-weight:600;cursor:grab;user-select:none;touch-action:none}
+#ws{flex:1;overflow-y:auto;padding:16px;min-width:260px}
+.hint{color:var(--mut);font-size:13px;margin-bottom:12px;line-height:1.5}
+#script{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.block{border-radius:10px;padding:8px 10px;font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative}
+.block input[type=number]{width:64px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:5px 6px;font-size:13px;outline:none}
+.block input[type=text]{width:120px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:5px 6px;font-size:13px;outline:none}
+.block select{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:8px;padding:5px;font-size:13px;outline:none}
+.x{width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.35);color:#ffb3c0;font-size:12px;font-weight:800;flex:0 0 auto}
+.sub{margin:6px 0 0 26px;padding:8px 10px;border-left:4px solid rgba(255,255,255,.35);border-radius:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.sub .block{width:100%}
+#endloop{background:#33336a;color:#fff;margin-top:10px;display:none}
+#scene{width:530px;flex:0 0 auto;overflow-y:auto;padding:12px;border-left:1px solid #242858}
+#cv{background:#0d0d24;border:1px solid #2c2c60;border-radius:14px;display:block;margin:0 auto}
+.tasks{background:var(--card);border:1px solid rgba(123,92,255,.3);border-radius:14px;padding:14px;margin-top:12px;font-size:13px;line-height:1.55}
+.tasks h3{font-size:14px;margin-bottom:8px}
+.tasks b{color:var(--acc2)}
+.ghost{position:fixed;pointer-events:none;z-index:99;opacity:.9;transform:translate(-50%,-50%)}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#2c2c60;border-radius:4px}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">🧱 KVANTBLOCKS<small>конструктор от Квантастики</small></div>
+<button class="run" onclick="startRun()">▶ Запустить</button>
+<button class="stop" onclick="stopRun()">■ Стоп</button>
+<button class="mut" onclick="clearPen()">🧹 Стереть перо</button>
+<button class="mut" onclick="save(1)">💾 Сохранить</button>
+<button class="mut" onclick="clearAll()">🗑 Очистить</button>
+</header>
+<main>
+<aside id="palette"></aside>
+<section id="ws">
+<div class="hint">Кликните по блоку слева (или перетащите его) — он встанет в программу. Нажмите «🔁 повторить» — следующие блоки попадут внутрь цикла, пока не нажмёте «конец цикла».</div>
+<div id="script"></div>
+<button id="endloop" onclick="endLoop()">⤴ Конец цикла</button>
+</section>
+<section id="scene">
+<canvas id="cv" width="480" height="360"></canvas>
+<div class="tasks">
+<h3>🎯 Задания урока 2: циклы</h3>
+1) Собери <b>квадрат</b>: повторить <b>4</b> раза → идти <b>160</b>, повернуть <b>90</b>.<br>
+2) Поменяй числа и получи <b>шестиугольник</b>: 6 раз, поворот <b>60</b>.<br>
+3) Сложнее: <b>звезда</b> — 5 раз, поворот <b>144</b>! ✨<br>
+Подсказка: включи «перо опустить», чтобы ракета рисовала линию.
+</div>
+</section>
+</main>
+<script>
+const $=q=>document.querySelector(q);
+const COLORS=['#7b5cff','#4dc9ff','#ffc24b','#ff6b8a','#7dff8a','#ffffff'];
+const CATN={ev:'🚩 События',mv:'🌀 Движение',lk:'🎭 Вид',ct:'🎛 Управление'};
+const DEFS={
+ flag:{c:'ev',mk:()=>({}),html:()=>[['🚩 когда нажат флаг']]},
+ move:{c:'mv',mk:()=>({n:50}),html:b=>['↔ идти',NI(b,'n'),'шагов']},
+ turn:{c:'mv',mk:()=>({n:90}),html:b=>['⟳ повернуть на',NI(b,'n'),'градусов']},
+ goto:{c:'mv',mk:()=>({x:240,y:180}),html:b=>['⚡ прыжок в x',NI(b,'x'),'y',NI(b,'y')]},
+ pendown:{c:'lk',mk:()=>({}),html:()=>['✏️ перо опустить']},
+ penup:{c:'lk',mk:()=>({}),html:()=>['🖊️ перо поднять']},
+ pencolor:{c:'lk',mk:()=>({c:'#4dc9ff'}),html:b=>['🎨 цвет пера',SI(b,'c',COLORS)]},
+ say:{c:'lk',mk:()=>({s:'Привет!'}),html:b=>['💬 сказать',TI(b,'s')]},
+ wait:{c:'ct',mk:()=>({n:1}),html:b=>['⏳ ждать',NI(b,'n'),'сек']},
+ repeat:{c:'ct',mk:()=>({n:4,body:[]}),html:b=>['🔁 повторить',NI(b,'n'),'раз']}
+};
+let script=[],target=null,targetId=null,uid=0;
+const nid=()=>'b'+(++uid);
+function findById(arr,id){for(const b of arr){if(b.id===id)return b;if(b.body){const r=findById(b.body,id);if(r)return r}}return null}
+function findParent(arr,id,parent){for(let i=0;i<arr.length;i++){if(arr[i].id===id)return{arr,i,parent};if(arr[i].body){const r=findParent(arr[i].body,id,arr[i]);if(r)return r}}return null}
+function addBlock(t){
+ const b=Object.assign({t,id:nid()},DEFS[t].mk());
+ (target||script).push(b);
+ if(t==='repeat'){target=b.body;targetId=b.id;$('#endloop').style.display='inline-block'}
+ render();save();
+}
+function endLoop(){target=null;targetId=null;$('#endloop').style.display='none';render()}
+function delBlock(id){
+ if(targetId===id){target=null;targetId=null;$('#endloop').style.display='none'}
+ const p=findParent(script,id,null);if(p)p.arr.splice(p.i,1);
+ render();save();
+}
+function NI(b,k){return '<input type="number" data-id="'+b.id+'" data-k="'+k+'" value="'+(b[k]!==undefined?b[k]:0)+'">'}
+function TI(b,k){return '<input type="text" data-id="'+b.id+'" data-k="'+k+'" value="'+String(b[k]||'').replace(/"/g,'&quot;')+'">'}
+function SI(b,k,opts){let h='<select data-id="'+b.id+'" data-k="'+k+'">';for(const c of opts)h+='<option value="'+c+'"'+(b[k]===c?' selected':'')+'>'+c+'</option>';return h+'</select>'}
+function blockHTML(b){
+ const d=DEFS[b.t];
+ const inner=d.html(b).map(x=>typeof x==='string'?'<span>'+x+'</span>':x).join(' ');
+ let h='<div class="block" style="background:'+CATC[d.c]+';color:#0b0b1e" data-id="'+b.id+'">'+inner+'<button class="x" data-del="'+b.id+'">✕</button></div>';
+ if(b.body){
+  h+='<div class="sub">';
+  if(!b.body.length)h+='<span style="color:var(--mut);font-size:12px">внутрь цикла встают следующие блоки…</span>';
+  for(const c of b.body)h+=blockHTML(c);
+  h+='</div>';
+ }
+ return h;
+}
+const CATC={ev:'#ffc24b',mv:'#4dc9ff',lk:'#7b5cff',ct:'#7dff8a'};
+function render(){
+ $('#script').innerHTML=script.map(blockHTML).join('')||'';
+}
+$('#ws').addEventListener('input',e=>{
+ const id=e.target.dataset.id;if(!id)return;
+ const b=findById(script,id);if(!b)return;
+ const k=e.target.dataset.k;
+ b[k]=e.target.type==='number'?+e.target.value||0:e.target.value;
+ save();
+});
+$('#script').addEventListener('click',e=>{
+ if(e.target.dataset.del)delBlock(e.target.dataset.del);
+});
+function buildPalette(){
+ let h='';
+ for(const cat of ['ev','mv','lk','ct']){
+  h+='<div class="pcat">'+CATN[cat]+'</div>';
+  for(const t in DEFS){
+   if(DEFS[t].c!==cat)continue;
+   const b=Object.assign({t,id:'pal'},DEFS[t].mk());
+   const inner=DEFS[t].html(b).map(x=>typeof x==='string'?'<span>'+x+'</span>':'').join(' ');
+   h+='<div class="pitem" data-t="'+t+'" style="background:'+CATC[cat]+';color:#0b0b1e">'+inner+'</div>';
+  }
+ }
+ $('#palette').innerHTML=h;
+}
+buildPalette();
+$('#palette').addEventListener('pointerdown',e=>{
+ const item=e.target.closest('.pitem');if(!item)return;
+ const t=item.dataset.t;
+ let moved=false,sx=e.clientX,sy=e.clientY;
+ const g=document.createElement('div');g.className='pitem block ghost';g.textContent=item.textContent;
+ function mv(ev){if(Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)>6)moved=true;g.style.left=ev.clientX+'px';g.style.top=ev.clientY+'px';g.style.display=moved?'block':'none'}
+ function up(){document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);g.remove();addBlock(t)}
+ document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+});
+// сцена
+const cv=$('#cv'),ctx=cv.getContext('2d');
+const pen=document.createElement('canvas');pen.width=480;pen.height=360;
+const pctx=pen.getContext('2d');pctx.lineCap='round';pctx.lineWidth=4;
+let R={x:240,y:180,dir:0,pen:false,pc:'#4dc9ff',say:'',sayT:0};
+let running=false;
+function tick(ms){return new Promise(r=>setTimeout(r,ms))}
+function moveRocket(step){
+ const rad=R.dir*Math.PI/180;
+ let nx=R.x+Math.cos(rad)*step,ny=R.y+Math.sin(rad)*step;
+ if(nx<14||nx>466){R.dir=180-R.dir;nx=Math.max(14,Math.min(466,nx))}
+ if(ny<14||ny>346){R.dir=-R.dir;ny=Math.max(14,Math.min(346,ny))}
+ if(R.pen){pctx.strokeStyle=R.pc;pctx.beginPath();pctx.moveTo(R.x,R.y);pctx.lineTo(nx,ny);pctx.stroke()}
+ R.x=nx;R.y=ny;
+}
+async function exec(b){
+ if(!running)return;
+ switch(b.t){
+  case 'flag':break;
+  case 'move':for(let i=0;i<10;i++){moveRocket(b.n/10);await tick(28)}break;
+  case 'turn':R.dir+=b.n;await tick(120);break;
+  case 'goto':R.x=b.x;R.y=b.y;await tick(150);break;
+  case 'pendown':R.pen=true;await tick(80);break;
+  case 'penup':R.pen=false;await tick(80);break;
+  case 'pencolor':R.pc=b.c;await tick(80);break;
+  case 'say':R.say=b.s;R.sayT=Date.now()+1500;await tick(1500);break;
+  case 'wait':await tick(Math.min(b.n,10)*1000);break;
+  case 'repeat':for(let i=0;i<b.n&&running;i++){for(const c of b.body){await exec(c)}}break;
+ }
+}
+async function startRun(){
+ if(running)return;running=true;
+ for(const b of script){if(!running)break;await exec(b)}
+ running=false;
+}
+function stopRun(){running=false}
+function clearPen(){pctx.clearRect(0,0,480,360)}
+function clearAll(){stopRun();script=[];target=null;targetId=null;$('#endloop').style.display='none';clearPen();render();save()}
+function save(msg){
+ try{localStorage.setItem('kvblocks',JSON.stringify(script))}catch(e){}
+ if(msg)flash('💾 Программа сохранена');
+}
+function load(){
+ try{
+  const s=JSON.parse(localStorage.getItem('kvblocks'));
+  if(Array.isArray(s)&&s.length){script=s;return}
+ }catch(e){}
+ script=[
+  {t:'flag',id:nid()},
+  {t:'goto',id:nid(),x:160,y:280},
+  {t:'pendown',id:nid()},
+  {t:'pencolor',id:nid(),c:'#4dc9ff'},
+  {t:'repeat',id:nid(),n:4,body:[
+   {t:'move',id:nid(),n:160},
+   {t:'turn',id:nid(),n:90}
+  ]}
+ ];
+}
+function flash(t){
+ const d=document.createElement('div');d.textContent=t;
+ d.style.cssText='position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d1d3f;border:1px solid #7b5cff;padding:10px 18px;border-radius:12px;font-size:14px;z-index:99';
+ document.body.appendChild(d);setTimeout(()=>d.remove(),2000);
+}
+function draw(){
+ ctx.clearRect(0,0,480,360);
+ ctx.drawImage(pen,0,0);
+ ctx.save();ctx.translate(R.x,R.y);ctx.rotate(R.dir*Math.PI/180);ctx.font='30px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('🚀',0,0);ctx.restore();
+ if(R.say&&Date.now()<R.sayT){
+  ctx.font='13px sans-serif';const w=ctx.measureText(R.say).width+18;
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(R.x-w/2,R.y-46,w,26,8);ctx.fill();
+  ctx.fillStyle='#0b0b1e';ctx.textAlign='center';ctx.fillText(R.say,R.x,R.y-29);
+ }
+ requestAnimationFrame(draw);
+}
+load();render();draw();
+</script>
+</body>
+</html>
